@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolveStep } from '../src/channels.js';
 import { Player } from '../src/player.js';
 import { Scheduler } from '../src/scheduler.js';
-import { PatternLibrary, pickFromMood, patternLength, requiredChannels, patternFitsChannels, reconcileLengthSecs } from '../src/patterns.js';
+import { PatternLibrary, pickFromMood, pickRandomPattern, patternLength, requiredChannels, patternFitsChannels, reconcileLengthSecs } from '../src/patterns.js';
 import { scoreMoods, estimateEnergy, pickPattern, cleanText } from '../src/picker/script.js';
 import { ApiPicker, parseMoodReply, parseJsonReply } from '../src/picker/api.js';
 import { buildAction, toyChannels, toyFunctions, LovenseRemoteTransport } from '../src/transports/lovense_remote.js';
@@ -266,6 +266,14 @@ test('feature filter drops specialized patterns and does not edit the library', 
         }],
     });
     assert.deepEqual(onlyDuo.enabledMoods({}, 0, ['vibrate']), []);
+});
+
+test('pickRandomPattern stays inside the list and skips the current one', () => {
+    const patterns = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+    assert.equal(pickRandomPattern([], 'a', () => 0), null);
+    assert.equal(pickRandomPattern(patterns, 'a', () => 0).id, 'b');
+    assert.equal(pickRandomPattern(patterns, 'c', () => 0.99).id, 'b');
+    assert.equal(pickRandomPattern([{ id: 'only' }], 'only', () => 0).id, 'only');
 });
 
 test('pickFromMood prefers matching energy and avoids recent', () => {

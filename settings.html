@@ -200,7 +200,7 @@
                         </select>
                     </div>
                 </div>
-                <small class="notes">Automatic picks only use a pattern whose one pass is inside this range. It still loops if looping is on. If you set a minimum above the maximum, the other side moves to match. "Try a pattern" ignores this.</small>
+                <small class="notes">Automatic picks, and Try a pattern, only use a pattern whose one pass is inside this range. It still loops if looping is on. If you set a minimum above the maximum, the other side moves to match.</small>
 
                 <label class="checkbox_label" for="lovense_filter_specialized">
                     <input type="checkbox" id="lovense_filter_specialized" />
@@ -243,7 +243,7 @@
             <!-- Moods -->
             <div id="lovense_moods_section">
                 <h4 class="lovense_heading">Moods <small id="lovense_pattern_count" class="lovense_muted"></small></h4>
-                <small class="notes">Switched-off moods are never picked (and never sent to the picker model).</small>
+                <small class="notes">Switched-off moods are never picked, never sent to the picker model, and hidden from Try a pattern.</small>
                 <div class="lovense_row">
                     <button id="lovense_moods_all" class="menu_button">All on</button>
                     <button id="lovense_moods_none" class="menu_button">All off</button>
@@ -258,14 +258,20 @@
 
                 <details>
                     <summary><strong>Try a pattern</strong></summary>
+                    <small class="notes">Only what an automatic pick could choose: moods that are on, a length inside the range above, and a pattern your connected toys can play. Shuffle plays a random one of those.</small>
                     <div class="lovense_row">
-                        <select id="lovense_try_mood" class="text_pole lovense_mood_select"></select>
+                        <select id="lovense_try_mood" class="text_pole"></select>
                         <select id="lovense_try_pattern" class="text_pole"></select>
                     </div>
                     <small class="notes" id="lovense_try_description"></small>
-                    <button id="lovense_try_play" class="menu_button" disabled>
-                        <i class="fa-solid fa-play"></i> Play
-                    </button>
+                    <div class="lovense_row">
+                        <button id="lovense_try_play" class="menu_button" disabled>
+                            <i class="fa-solid fa-play"></i> Play
+                        </button>
+                        <button id="lovense_try_shuffle" class="menu_button" disabled>
+                            <i class="fa-solid fa-shuffle"></i> Shuffle
+                        </button>
+                    </div>
                 </details>
 
                 <div id="lovense_test_controls">

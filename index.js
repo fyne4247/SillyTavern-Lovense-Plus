@@ -12,7 +12,7 @@ import {
 } from '../../../extensions.js';
 import { LovenseRemoteTransport } from './src/transports/lovense_remote.js';
 import { IntifaceTransport } from './src/transports/intiface.js';
-import { PatternLibrary, pickFromMood, patternLength, patternFitsChannels, reconcileLengthSecs } from './src/patterns.js';
+import { PatternLibrary, pickFromMood, pickRandomPattern, patternLength, patternFitsChannels, reconcileLengthSecs } from './src/patterns.js';
 import { Player } from './src/player.js';
 import { Scheduler } from './src/scheduler.js';
 import { pickPattern } from './src/picker/script.js';
@@ -217,7 +217,7 @@ function updateConnectionStatus() {
     const devices = transport().listDevices();
     const statusDiv = $('#lovense_status');
     const toysList = $('#lovense_toy_list');
-    const buttons = $('#lovense_test_controls button, #lovense_try_play');
+    const buttons = $('#lovense_test_controls button, #lovense_try_play, #lovense_try_shuffle');
 
     if (devices.length > 0) {
         statusDiv.removeClass('disconnected').addClass('connected');
@@ -511,6 +511,7 @@ function renderMoods() {
         box.on('change', function () {
             s.moods[mood.mood] = $(this).prop('checked');
             saveSettingsDebounced();
+            renderTryPatterns();
         });
         const total = mood.patterns.length;
         const fits = fitting.get(mood.mood) ?? 0;
@@ -532,33 +533,89 @@ function renderMoods() {
     renderTryPatterns();
 }
 
-/** "431 patterns", or how many survive the length limit and the toy filter. */
-function patternCountLabel(shown, channels) {
-    if (shown === library.size) return `${library.size} patterns`;
+/** Why a pattern can drop out of an automatic pick: length, then the connected toys. */
+function availabilityReasons(channels) {
     const reasons = [];
     if (minLengthMs() || maxLengthMs()) reasons.push('the length range');
     if (channels) reasons.push('your toys');
+    return reasons;
+}
+
+/** "431 patterns", or how many survive the length limit and the toy filter. */
+function patternCountLabel(shown, channels) {
+    if (shown === library.size) return `${library.size} patterns`;
+    const reasons = availabilityReasons(channels);
     const why = reasons.length ? ` fit ${reasons.join(' and ')}` : '';
     return `${shown} of ${library.size} patterns${why}`;
 }
 
-function renderTryPatterns() {
-    const mood = library.moods.get($('#lovense_try_mood').val());
+/** Short label when Try a pattern has nothing an automatic pick could choose. */
+function tryUnavailableLabel() {
     const channels = featureChannels();
-    const select = $('#lovense_try_pattern').empty();
-    const patterns = (mood?.patterns || []).filter((pattern) => patternFitsChannels(pattern, channels));
-    if (!patterns.length) {
-        select.append($('<option value=""></option>').text(channels ? 'None match your toys' : 'No patterns'));
+    const reasons = availabilityReasons(channels);
+    const fitting = library.enabledMoods({}, maxLengthMs(), channels, minLengthMs());
+    if (!fitting.length) return reasons.length ? `None fit ${reasons.join(' and ')}` : 'No patterns';
+    return 'Moods are switched off';
+}
+
+function tryUnavailableNote() {
+    const channels = featureChannels();
+    const reasons = availabilityReasons(channels);
+    const fitting = library.enabledMoods({}, maxLengthMs(), channels, minLengthMs());
+    if (!fitting.length) {
+        if (!reasons.length) return 'No patterns are loaded.';
+        return `Nothing in the library fits ${reasons.join(' and ')}.`;
     }
-    for (const p of patterns) {
-        select.append($('<option></option>').val(p.id).text(`${p.name} · ${formatLength(patternLength(p))} · energy ${p.energy}`));
+    return 'Every mood that still fits is switched off.';
+}
+
+function renderTryPatterns() {
+    const available = pickableMoods();
+    const moodSelect = $('#lovense_try_mood');
+    const patternSelect = $('#lovense_try_pattern');
+    const previousMood = moodSelect.val();
+    const previousPattern = patternSelect.val();
+    moodSelect.empty();
+    patternSelect.empty();
+
+    if (!available.length) {
+        moodSelect.append($('<option value=""></option>').text('Nothing available'));
+        patternSelect.append($('<option value=""></option>').text(tryUnavailableLabel()));
+        renderTryDescription();
+        return;
     }
+
+    for (const mood of available) {
+        moodSelect.append($('<option></option>').val(mood.mood).text(mood.label));
+    }
+    if (available.some((mood) => mood.mood === previousMood)) moodSelect.val(previousMood);
+    const mood = available.find((entry) => entry.mood === moodSelect.val());
+    for (const pattern of mood.patterns) {
+        patternSelect.append($('<option></option>').val(pattern.id).text(`${pattern.name} · ${formatLength(patternLength(pattern))} · energy ${pattern.energy}`));
+    }
+    if (mood.patterns.some((pattern) => pattern.id === previousPattern)) patternSelect.val(previousPattern);
     renderTryDescription();
 }
 
 function renderTryDescription() {
     const pattern = library.get($('#lovense_try_pattern').val());
-    $('#lovense_try_description').text(pattern?.description || '');
+    $('#lovense_try_description').text(pattern?.description || tryUnavailableNote());
+}
+
+/** Every pattern the tester is allowed to list, across the moods it shows. */
+function tryablePatterns() {
+    return pickableMoods().flatMap((mood) => mood.patterns);
+}
+
+function shuffleTryPattern() {
+    const pattern = pickRandomPattern(tryablePatterns(), $('#lovense_try_pattern').val());
+    if (!pattern) return;
+    $('#lovense_try_mood').val(pattern.mood);
+    renderTryPatterns();
+    $('#lovense_try_pattern').val(pattern.id);
+    renderTryDescription();
+    lastPickReason = 'shuffle';
+    playPattern(pattern);
 }
 
 function setupApiProfileDropdown() {
@@ -678,6 +735,7 @@ function setupUI() {
         lastPickReason = 'hand';
         playPattern(pattern);
     });
+    $('#lovense_try_shuffle').on('click', shuffleTryPattern);
 
     $('#lovense_test_vibrate').on('click', () => {
         lastPickReason = 'test button';

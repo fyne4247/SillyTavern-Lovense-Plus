@@ -146,6 +146,22 @@ export function reconcileLengthSecs(minSec, maxSec, changed) {
 }
 
 /**
+ * A random pattern from the list. With more than one, skip `avoidId` so a
+ * repeat press lands on a different pattern.
+ * @param {object[]} patterns
+ * @param {string|null} [avoidId]
+ * @param {() => number} [random]
+ */
+export function pickRandomPattern(patterns, avoidId = null, random = Math.random) {
+    if (!patterns.length) return null;
+    const pool = patterns.length > 1 && avoidId
+        ? patterns.filter((pattern) => pattern.id !== avoidId)
+        : patterns;
+    const choices = pool.length ? pool : patterns;
+    return choices[Math.floor(random() * choices.length)];
+}
+
+/**
  * Pick a pattern from a mood, closest to the target energy, avoiding recent ones.
  * @param {{patterns: object[]}} mood
  * @param {number} energy Target 1-5
